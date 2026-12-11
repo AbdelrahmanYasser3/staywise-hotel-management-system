@@ -36,14 +36,35 @@ RUN git init "$VCPKG_ROOT" \
 WORKDIR /src
 COPY backend/ /src/backend/
 
-RUN cmake -S /src/backend -B /src/backend/build \
+RUN if cmake -S /src/backend -B /src/backend/build \
         -G Ninja \
         -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja \
         -DCMAKE_C_COMPILER=/usr/bin/gcc \
         -DCMAKE_CXX_COMPILER=/usr/bin/g++ \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
-        -DVCPKG_MANIFEST_MODE=ON \
+        -DVCPKG_MANIFEST_MODE=ON; then \
+        :; \
+    else \
+        configure_status=$?; \
+        log=/src/backend/build/vcpkg-manifest-install.log; \
+        echo "CMake configuration failed with exit code $configure_status."; \
+        if [ -f "$log" ]; then \
+            echo "--- Final 300 lines of $log ---"; \
+            tail -n 300 "$log"; \
+            echo "--- First ERROR and surrounding context ---"; \
+            if ! grep -ni -m 1 -C 8 -E '(^|[[:space:]])(CMake[[:space:]]+)?error([[:space:]]*:|[[:space:]]+at([[:space:]]|$))' "$log"; then \
+                echo "No ERROR marker found in $log."; \
+            fi; \
+            echo "--- vcpkg port failure markers ---"; \
+            if ! grep -niE 'error:[[:space:]]+building[[:space:]]+[^[:space:]]+|building[[:space:]]+[^[:space:]]+[[:space:]]+failed|BUILD_FAILED' "$log"; then \
+                echo "No explicit failing vcpkg port marker found in $log."; \
+            fi; \
+        else \
+            echo "Manifest log not found at $log."; \
+        fi; \
+        exit "$configure_status"; \
+    fi \
     && cmake --build /src/backend/build --target hotel_api_server --parallel
 
 FROM debian:bookworm-slim AS runtime
