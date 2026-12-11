@@ -1,0 +1,10 @@
+{
+  "name": "hotel-management-backend",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "libpqxx",
+    "drogon",
+    "jwt-cpp",
+    "argon2"
+  ]
+}
