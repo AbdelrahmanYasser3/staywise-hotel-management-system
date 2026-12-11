@@ -9,14 +9,19 @@ ARG VCPKG_REF=22471adf13b9a28cf7f8814ddb137c16684c6cce
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
+        bison \
         ca-certificates \
         cmake \
         curl \
+        flex \
+        g++ \
         git \
         libpq-dev \
         libssl-dev \
         ninja-build \
+        perl \
         pkg-config \
+        python3 \
         tar \
         unzip \
         zip \
@@ -33,6 +38,9 @@ COPY backend/ /src/backend/
 
 RUN cmake -S /src/backend -B /src/backend/build \
         -G Ninja \
+        -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja \
+        -DCMAKE_C_COMPILER=/usr/bin/gcc \
+        -DCMAKE_CXX_COMPILER=/usr/bin/g++ \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
         -DVCPKG_MANIFEST_MODE=ON \
