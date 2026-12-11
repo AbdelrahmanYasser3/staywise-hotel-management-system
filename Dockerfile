@@ -63,6 +63,42 @@ RUN if cmake -S /src/backend -B /src/backend/build \
         else \
             echo "Manifest log not found at $log."; \
         fi; \
+        nested_build_dir=/src/backend/build/vcpkg_installed/vcpkg/blds/libpqxx/x64-linux-dbg; \
+        if [ -d "$nested_build_dir" ]; then \
+            echo "--- Nested libpqxx debug build directory: $nested_build_dir ---"; \
+            find "$nested_build_dir" -maxdepth 2 -print; \
+        else \
+            echo "Nested libpqxx debug build directory not found: $nested_build_dir."; \
+        fi; \
+        print_libpqxx_log() { \
+            diagnostic_log=$1; \
+            echo "--- Final 250 lines of $diagnostic_log ---"; \
+            tail -n 250 "$diagnostic_log"; \
+            echo "--- Compiler/linker/header errors in $diagnostic_log ---"; \
+            if ! grep -ni -C 3 -E 'error:|error at|undefined reference|fatal error|no such file|cannot find|not found|missing .*([.]h|header)' "$diagnostic_log"; then \
+                echo "No matching compiler, linker, or missing-header diagnostics found."; \
+            fi; \
+        }; \
+        libpqxx_log_dir=/opt/vcpkg/buildtrees/libpqxx; \
+        if [ -d "$libpqxx_log_dir" ]; then \
+            found_libpqxx_logs=0; \
+            for diagnostic_log in "$libpqxx_log_dir"/*x64-linux-dbg*.log; do \
+                if [ -f "$diagnostic_log" ]; then \
+                    found_libpqxx_logs=1; \
+                    print_libpqxx_log "$diagnostic_log"; \
+                fi; \
+            done; \
+            if [ "$found_libpqxx_logs" -eq 0 ]; then \
+                echo "No x64-linux-dbg log files found under $libpqxx_log_dir."; \
+            fi; \
+        else \
+            echo "libpqxx vcpkg buildtree not found: $libpqxx_log_dir."; \
+        fi; \
+        if [ -d "$nested_build_dir" ]; then \
+            find "$nested_build_dir" -type f \( -name CMakeConfigureLog.yaml -o -name CMakeError.log -o -name CMakeOutput.log \) -print | while IFS= read -r diagnostic_log; do \
+                print_libpqxx_log "$diagnostic_log"; \
+            done; \
+        fi; \
         exit "$configure_status"; \
     fi \
     && cmake --build /src/backend/build --target hotel_api_server --parallel
